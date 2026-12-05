@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 S = os.environ.get("BG3MC_WORK") or os.path.join(HERE, "work")  # caches and intermediate JSON
-CONF = os.path.join(HERE, "config")  # hand-checked matches and rules
+CONF = os.environ.get("BG3MC_CONF") or os.path.join(HERE, "config")  # hand-checked matches and rules
 rows = json.load(open(os.path.join(S, "installed.json"), encoding="utf-8"))
 nexus = json.load(open(os.path.join(S, "nexus_cache.json"), encoding="utf-8"))
 modio = json.load(open(os.path.join(S, "modio_cache.json"), encoding="utf-8"))["mods"]
@@ -100,11 +100,39 @@ def decide(r, target, replaced, mtime):
     return None
 
 
+def removed_from_nexus(mod):
+    """A page the author or Nexus took down: the API still answers for it, but with status "removed" (or "hidden",
+    "under_moderation", ...) and available false, and the file list is refused (403)."""
+    return mod.get("available") is False or (mod.get("status") or "published").lower() != "published"
+
+
+def day(t):
+    return datetime.fromtimestamp(t, timezone.utc).strftime("%Y-%m-%d") if t else None
+
+
 def nexus_eval(r, mid, fid, shared):
     d = nexus.get(str(mid))
-    if not d or "mod" not in d:
+    if not d or not d.get("mod"):
         return None
-    mod, files = d["mod"], d["files"]["files"]
+    mod = d["mod"]
+    res = {"source": "nexus", "id": mid, "name": mod.get("name") or r.get("name") or r["pak"], "author": mod.get("author"),
+           "url": f"https://www.nexusmods.com/baldursgate3/mods/{mid}",
+           "files_url": f"https://www.nexusmods.com/baldursgate3/mods/{mid}?tab=files",
+           "picture": mod.get("picture_url"), "page_version": mod.get("version"),
+           "available": mod.get("available", True)}
+    has_files = isinstance((d.get("files") or {}).get("files"), list)
+    off_page = removed_from_nexus(mod)
+    if off_page and not has_files:
+        when = day(mod.get("updated_timestamp"))
+        res.update(status="gone", confidence="exact", basis="removed", available=False,
+                   note=f"Removed from Nexus (status: {mod.get('status') or 'unavailable'}"
+                        f"{', last updated ' + when if when else ''}). Keep your copy.")
+        return res
+    if not has_files:
+        res.update(status="unknown", confidence="none", basis="other",
+                   note=f"Nexus didn't return this page's file list (HTTP {d.get('files_status', '?')}), so it couldn't be checked.")
+        return res
+    files = d["files"]["files"]
     byid = {f["file_id"]: f for f in files}
     pak_is_translation = bool(TRANSLATION.search(f"{r['pak']} {r.get('name')}"))
     active = [f for f in files if f.get("category_name") in ACTIVE
@@ -112,17 +140,14 @@ def nexus_eval(r, mid, fid, shared):
     mains = [f for f in active if f["category_name"] in ("MAIN", "UPDATE")] or active
     newest_main = max(mains, key=lambda f: f["uploaded_timestamp"], default=None)
     mtime = ts(r["mtime"])
-    res = {"source": "nexus", "id": mid, "name": mod.get("name"), "author": mod.get("author"),
-           "url": f"https://www.nexusmods.com/baldursgate3/mods/{mid}",
-           "files_url": f"https://www.nexusmods.com/baldursgate3/mods/{mid}?tab=files",
-           "picture": mod.get("picture_url"), "page_version": mod.get("version"),
-           "available": mod.get("available", True)}
 
     def finish(target, status, conf, note, basis="other"):
         if target:
             res.update(latest_version=target.get("version") or target.get("mod_version"),
                        latest_file=target.get("name"), latest_date=target["uploaded_timestamp"],
                        latest_category=target.get("category_name"))
+        if off_page:  # hidden or under moderation, but the files are still listed: judge them as normal
+            note = f"{note} (Nexus page status: {mod.get('status') or 'unavailable'}.)"
         res.update(status=status, confidence=conf, note=note, basis=basis)
         return res
 
@@ -213,7 +238,7 @@ verify = json.load(open(os.path.join(S, "verify.json"), encoding="utf-8")) if os
 def apply_verify(pak, s, installed_version):
     """Overrule the version/date guess with the hash or size match against the files inside Nexus downloads."""
     v = verify.get(pak)
-    if not v or s["source"] != "nexus":
+    if not v or s["source"] != "nexus" or s["status"] == "gone":
         return s
     s["verify"] = v["result"]
     l = v.get("latest") or {}
@@ -280,7 +305,10 @@ for r in rows:
                 and (s.get("latest_date") or 0) <= (mio_cur.get("latest_date") or 0) + SAME_RELEASE):
             s.update(status="current", confidence="heuristic",
                      note="Your pak is mod.io's current build of this release; Nexus hosts a different build of the same release.")
-    st = {(s["status"], s["confidence"]) for s in srcs}
+    # a page removed from Nexus says nothing about other sites: mod.io, if it still hosts the mod, decides as normal
+    gone = [s for s in srcs if s["status"] == "gone"]
+    srcs_live = [s for s in srcs if s["status"] != "gone"]
+    st = {(s["status"], s["confidence"]) for s in srcs_live}
     st = {(s, "exact" if c in ("verified", "size") else c) for s, c in st}
     if ("update", "exact") in st:
         overall = "update"
@@ -294,6 +322,10 @@ for r in rows:
         overall = "current"
     else:
         overall = "unknown"
+    if gone and overall == "unknown":
+        overall = "gone"
+        if mio and not srcs_live and modio:  # an empty mod.io cache means its fetch failed, so say nothing
+            gone[0]["note"] += " It isn't in mod.io's listing either."
     if ex.get("status"):  # verdicts checked by hand
         overall = ex["status"]
     out.append({**{k: r.get(k) for k in ("pak", "size", "mtime", "name", "author", "uuid", "version", "enabled", "meta_error")},

@@ -39,7 +39,7 @@ def wanted(m):
 
 
 def nexus_target(m, s):
-    files = nexus.get(str(s["id"]), {}).get("files", {}).get("files", [])
+    files = ((nexus.get(str(s["id"])) or {}).get("files") or {}).get("files") or []
     v = verify.get(m["pak"], {})
     fid = (v.get("latest") or {}).get("file_id") if v.get("result") in ("differs", "outdated", "size-differs") else None
     f = next((f for f in files if f["file_id"] == fid), None)
@@ -66,7 +66,8 @@ plan, skipped = {}, []
 for m in report["mods"]:
     if m["status"] != "update" or not wanted(m):
         continue
-    by = {s["source"]: s for s in m["sources"] if s["status"] == "update"} or {s["source"]: s for s in m["sources"]}
+    live = [s for s in m["sources"] if s["status"] != "gone"]  # never download from a page that was taken down
+    by = {s["source"]: s for s in live if s["status"] == "update"} or {s["source"]: s for s in live}
     via_game = publish.get(m.get("uuid") or uuid_of.get(m["pak"], ""), "0") not in ("0", None)
     t = None
     if via_game and "modio" in by:

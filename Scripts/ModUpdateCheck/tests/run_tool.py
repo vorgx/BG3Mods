@@ -28,8 +28,9 @@ def _no_network(*a, **kw):
 requests.get = requests.post = requests.request = _no_network
 requests.Session.request = _no_network
 
-# only the scripts the tests cover: test_load.py starts the real game, and scan.py / verify.py ignore the overrides
-ALLOWED = {"fix_order.py", "restore.py", "update.py", "build_lootpatch.py", "lo_scan.py", "lo_analyze.py", "addons.py", "build.py"}
+# only the scripts the tests cover: test_load.py starts the real game, and scan.py ignores the overrides
+ALLOWED = {"fix_order.py", "restore.py", "update.py", "build_lootpatch.py", "lo_scan.py", "lo_analyze.py", "addons.py", "build.py",
+           "analyze.py", "verify.py", "lo_notes.py"}
 script = sys.argv[1]
 if script != "--probe" and script not in ALLOWED:
     print(f"[REFUSED] {script} is not on the sandbox allow-list", file=sys.stderr)

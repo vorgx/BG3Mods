@@ -97,7 +97,7 @@ For a downloaded new mod, it compares the class, subclass, progression, feat, ra
 
 | File | Use it for |
 |------|-----------|
-| `extra_matches.json` | Paks BG3ModHelper couldn't link (`nexus_id` / `modio_id`), and hand verdicts: `"status": "gone"` (no longer hosted, keep your copy), `"obsolete"` (remove), or `"update"`, each with a `"note"` that shows in the report. |
+| `extra_matches.json` | Paks BG3ModHelper couldn't link (`nexus_id` / `modio_id`), and hand verdicts: `"status": "gone"` (no longer hosted, keep your copy), `"obsolete"` (remove), or `"update"`, each with a `"note"` that shows in the report. A mod taken down on Nexus (the API reports it `removed` or unavailable and refuses its file list) needs no entry: it shows as **No longer hosted** automatically, with a note such as "Removed from Nexus (status: removed, last updated 2026-11-14)", unless mod.io still hosts it, in which case mod.io's version is used. It is never downloaded from Nexus. A page that is hidden but still lists its files is checked as normal. |
 | `incompat_verified.json` | Real incompatibilities between two paks. `"a"` is the one to disable. |
 | `manual_rules.json` | Extra "A loads before B" rules. Add `"skip": true` to keep a note without enforcing it, or `"pull": true` to move A up to just above B instead of pushing B down. |
 | `loot_merge.json` (note) | The patch pak declares **no dependencies**. On 30 Oct 2026 the game reset the whole load order at startup when it listed its nine source mods as dependencies. Instead, `build_lootpatch.py` writes `work\lootpatch\sources.json`, and `lo_analyze.py` keeps the patch after those mods. |
@@ -110,13 +110,13 @@ For a downloaded new mod, it compares the class, subclass, progression, feat, ra
 - **`work\`:** caches, the venv, downloads and intermediate JSON. It's git-ignored and safe to delete.
   - Deleting `work\manifests` means about 900 manifests are downloaded again.
   - `work\downloads` keeps each update's original archives until you delete it.
-- **Testing overrides:** set `BG3MC_MODS`, `BG3MC_MODSETTINGS`, `BG3MC_BACKUPS`, `BG3MC_WORK` and `BG3MC_CONF` to point the tools at sandbox copies. Any script using `bg3lib.py` prints `[INFO] Path overrides active: ...` when one is set, so a leftover variable can't quietly redirect a real run. `BG3MC_CONF` is read only by `bg3lib.py` and `lo_analyze.py`; `scan.py` and `verify.py` ignore the overrides and always read the live Mods folder.
+- **Testing overrides:** set `BG3MC_MODS`, `BG3MC_MODSETTINGS`, `BG3MC_BACKUPS`, `BG3MC_WORK` and `BG3MC_CONF` to point the tools at sandbox copies. Any script using `bg3lib.py` prints `[INFO] Path overrides active: ...` when one is set, so a leftover variable can't quietly redirect a real run. `BG3MC_CONF` is read only by `bg3lib.py`, `analyze.py` and `lo_analyze.py`. `verify.py` honours `BG3MC_MODS` and `BG3MC_WORK`; `scan.py` ignores the overrides and always reads the live Mods folder.
 
 ## Tests
 
 `.\Test-ModCheck.ps1` runs the sandbox suite in `tests\` (about a minute). `-Filter fix_order` runs only matching tests; `-Detailed` lists each one. It uses Python's built-in `unittest`, so it needs nothing beyond `work\venv`.
 
-- **Copies only.** Each test builds small synthetic paks (LSPK v18 with a `meta.lsx`) and a CRLF `modsettings.lsx` in its own folder under `work\test-sandbox\`, and points the tools there with the five overrides above. `tests\run_tool.py` refuses to start a tool when any of them is unset or resolves outside `work\test-sandbox\` (the live Mods folder, the live `modsettings.lsx`, the game install, the real `Backups\ModCheck` and the real `work\` are all refused). It also runs only the six scripts below; `test_load.py`, `scan.py` and `verify.py` are refused.
+- **Copies only.** Each test builds small synthetic paks (LSPK v18 with a `meta.lsx`) and a CRLF `modsettings.lsx` in its own folder under `work\test-sandbox\`, and points the tools there with the five overrides above. `tests\run_tool.py` refuses to start a tool when any of them is unset or resolves outside `work\test-sandbox\` (the live Mods folder, the live `modsettings.lsx`, the game install, the real `Backups\ModCheck` and the real `work\` are all refused). It also runs only the scripts below; `test_load.py`, `scan.py` and the network steps (`fetch.py`) are refused.
 - **Proof.** After the run, `tests\run_tests.py` compares the live `modsettings.lsx` (MD5, modification time and size), every file in the live Mods folder, everything under the real `Backups\ModCheck` and `work\*.json` with a snapshot taken before (folders by modification time only, because Windows can change a folder's reported size without a write). Any change fails the run.
 - **No network.** HTTP calls raise. Downloads are served from the sandbox, and the `bg3.exe` check is stubbed (tests set it to "running" to check the refusals).
 - **Covered:**
@@ -126,5 +126,6 @@ For a downloaded new mod, it compares the class, subclass, progression, feat, ra
   - `build_lootpatch.py`: the built pak's meta declares no dependencies, `sources.json` lists the sources in load order, and the pool and subtable merges contain everyone's items. Needs `LsLib\Tools\Divine.exe`.
   - `lo_analyze.py`: `sources.json` keeps the loot patch after its sources; override, partial-override, inactive and no-meta paks.
   - `addons.py` (with canned GraphQL answers): conditional requirements, and patches suggested only when every mod they name is installed.
+  - Mods removed from Nexus (`test_removed.py`, cache entries shaped like 18306 and 19315): `analyze.py` (both passes), `verify.py`, `lo_notes.py`, `addons.py`, `build.py` and `update.py` run without crashing; the mod is `gone` with its note, mod.io decides when it still hosts the mod, a live page with no file list is "unknown" rather than gone, and `update.py` never plans a download for it.
   - `build.py`: the report's own script runs under Node.js against a small DOM stub (`tests\render_report.js`) to check that "Need attention" leaves out no-longer-hosted mods, that notes sit in their own row, and the page title. Skipped when `node` isn't on PATH.
 - The newest sandbox run is kept for inspection and deleted at the start of the next run (`-keep` on `run_tests.py` keeps them all).

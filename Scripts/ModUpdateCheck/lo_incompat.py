@@ -27,7 +27,7 @@ def toks(s):
 found = []
 for nid, owners in pages.items():
     d = c.get(str(nid))
-    if not d:
+    if not d or not d.get("mod"):
         continue
     for line in clean(d["mod"].get("description")).split("\n"):
         for sent in re.split(r"(?<=[.!?])\s+", line):
@@ -37,10 +37,10 @@ for nid, owners in pages.items():
             for oid, others in pages.items():
                 if oid == nid:
                     continue
-                name = c[str(oid)]["mod"]["name"]
+                name = (c.get(str(oid), {}).get("mod") or {}).get("name") or ""
                 nt = toks(re.sub(r"\(.*?\)|-.*$", "", name))
                 if len(nt) >= 2 and all(t in st for t in nt):
-                    found.append({"mod": owners[0], "other": others[0], "mod_name": d["mod"]["name"], "other_name": name, "sentence": sent.strip()})
+                    found.append({"mod": owners[0], "other": others[0], "mod_name": d["mod"].get("name") or "", "other_name": name, "sentence": sent.strip()})
 json.dump(found, open(os.path.join(S, "lo_incompat.json"), "w", encoding="utf-8"), indent=1, ensure_ascii=False)
 for f in found:
     print("==", f["mod_name"], "X", f["other_name"], "\n   ", f["sentence"][:300])

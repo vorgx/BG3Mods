@@ -258,9 +258,9 @@ def manifest_paks(fid):
 
 for mid, owners in nexus_ids.items():
     d = nexus.get(str(mid))
-    if not d:
+    if not d or not d.get("mod"):
         continue
-    for f in d["files"]["files"]:
+    for f in (d.get("files") or {}).get("files") or []:  # a page removed from Nexus has no file list
         if f.get("category_name") not in ("OPTIONAL", "MISCELLANEOUS", "MAIN", "UPDATE"):
             continue
         text = f"{f.get('name')} {clean(f.get('description'))}"
@@ -273,7 +273,7 @@ for mid, owners in nexus_ids.items():
             continue  # nothing installable, or unknown contents
         if any(o["pak"] in dropping for o in owners):
             continue
-        page = d["mod"]["name"]
+        page = d["mod"].get("name") or ""
         # a bridge names another installed mod in its own title, or is a patch whose description does;
         # mods the page itself is built for ("Secret Scrolls for 5e Spells") don't count
         title_others = mentions(f.get("name") or "", exclude_pages={mid}, exclude_text=page)
@@ -304,7 +304,7 @@ for mid, owners in nexus_ids.items():
 linked = {}
 for mid, owners in nexus_ids.items():
     d = nexus.get(str(mid))
-    if not d:
+    if not d or not d.get("mod"):
         continue
     desc = d["mod"].get("description") or ""
     for m in re.finditer(r"nexusmods\.com/baldursgate3/mods/(\d+)", desc):
@@ -326,11 +326,12 @@ for i in range(0, len(lids), 50):
         if not PATCHY.search(name) or TRANSLATION.search(name) or (node.get("status") or "").lower() not in ("published", ""):
             continue
         for src_mid, ctx in linked[int(node["modId"])]:
-            others = mentions(f"{name} {node.get('summary') or ''}", exclude_pages={src_mid}, exclude_text=nexus[str(src_mid)]["mod"]["name"])
+            src_name = nexus[str(src_mid)]["mod"].get("name") or ""
+            others = mentions(f"{name} {node.get('summary') or ''}", exclude_pages={src_mid}, exclude_text=src_name)
             owner = nexus_ids[src_mid]
-            if others and names_only_installed(name, nexus[str(src_mid)]["mod"]["name"]):
+            if others and names_only_installed(name, src_name):
                 add("suggested", owner + others, name, f"https://www.nexusmods.com/baldursgate3/mods/{node['modId']}",
-                    f"Linked from {nexus[str(src_mid)]['mod']['name']}'s page; it patches it with {', '.join(label(o) for o in others[:3])}, which you have",
+                    f"Linked from {src_name}'s page; it patches it with {', '.join(label(o) for o in others[:3])}, which you have",
                     (node.get("summary") or "")[:300])
 
 L.save("addons.json", results)

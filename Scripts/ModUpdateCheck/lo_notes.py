@@ -12,6 +12,8 @@ KEY = re.compile(r"\b(load(?:ed|ing)?|placed?|put)\b[^.!?\n]{0,80}\b(after|befor
 NOISE = re.compile(r"save (?:your |the )?load ?order|export|inactive mods|load your save|loading screen|reload|load a save|before (?:you )?(?:start|install|uninstall)|new game", re.I)
 out = {}
 for k, v in c.items():
+    if not v.get("mod"):
+        continue
     desc = v["mod"].get("description") or ""
     t = re.sub(r"<br\s*/?>", "\n", desc)
     t = re.sub(r"\[/?[a-z*]+(?:=[^\]]*)?\]", " ", t, flags=re.I)
@@ -24,7 +26,7 @@ for k, v in c.items():
             if 12 < len(s) < 300 and KEY.search(s) and not NOISE.search(s) and s not in hits:
                 hits.append(s)
     if hits:
-        out[k] = {"name": v["mod"]["name"], "notes": hits[:8]}
+        out[k] = {"name": v["mod"].get("name") or "", "notes": hits[:8]}
 json.dump(out, open(os.path.join(S, "lo_notes.json"), "w", encoding="utf-8"), indent=1, ensure_ascii=False)
 print(len(out), "mods with notes")
 for k in out:

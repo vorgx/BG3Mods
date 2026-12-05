@@ -7,7 +7,7 @@ sys.stdout.reconfigure(encoding="utf-8")
 HERE = os.path.dirname(os.path.abspath(__file__))
 S = os.environ.get("BG3MC_WORK") or os.path.join(HERE, "work")  # caches and intermediate JSON
 CONF = os.path.join(HERE, "config")  # hand-checked matches and rules
-MODS = os.path.join(os.environ["LOCALAPPDATA"], "Larian Studios", "Baldur's Gate 3", "Mods")
+MODS = os.environ.get("BG3MC_MODS") or os.path.join(os.environ["LOCALAPPDATA"], "Larian Studios", "Baldur's Gate 3", "Mods")
 nexus = json.load(open(os.path.join(S, "nexus_cache.json"), encoding="utf-8"))
 rep = json.load(open(os.path.join(S, "report.json"), encoding="utf-8"))["mods"]
 MDIR = os.path.join(S, "manifests")
@@ -17,12 +17,12 @@ ACTIVE = {"MAIN", "UPDATE", "OPTIONAL", "MISCELLANEOUS"}
 targets = {}  # pak -> nexus mod id
 for m in rep:
     for s in m["sources"]:
-        if s["source"] == "nexus":
+        if s["source"] == "nexus" and s.get("status") != "gone":  # removed pages have no files to compare against
             targets[m["pak"]] = s["id"]
 
 files = []  # (mod id, file dict) for every active file on the pages we care about
 for mid in set(targets.values()):
-    for f in nexus[str(mid)]["files"]["files"]:
+    for f in ((nexus.get(str(mid)) or {}).get("files") or {}).get("files") or []:
         if f.get("category_name") in ACTIVE and f.get("content_preview_link"):
             files.append((mid, f))
 

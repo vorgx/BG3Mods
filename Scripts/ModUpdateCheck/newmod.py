@@ -44,6 +44,8 @@ new = {"url": args.url, "requirements": []}
 if m:
     nid = int(m.group(1))
     mod = L.nexus_get(f"/mods/{nid}.json")
+    if mod.get("available") is False or (mod.get("status") or "published").lower() != "published":
+        sys.exit(f"[FAIL] Nexus mod {nid} is no longer hosted (status: {mod.get('status') or 'unavailable'}), so there is nothing to check or download.")
     files = L.nexus_get(f"/mods/{nid}/files.json")["files"]
     mains = [f for f in files if f.get("category_name") == "MAIN"] or [f for f in files if f.get("category_name") in L.ACTIVE]
     main = max(mains, key=lambda f: f["uploaded_timestamp"]) if mains else None
@@ -127,7 +129,7 @@ def summary_of(row):
     out = []
     for s in row["sources"]:
         if s["source"] == "nexus" and str(s["id"]) in nexus_cache:
-            out.append(nexus_cache[str(s["id"])]["mod"].get("summary") or "")
+            out.append((nexus_cache[str(s["id"])].get("mod") or {}).get("summary") or "")
         if s["source"] == "modio" and str(s["id"]) in modio_cache:
             out.append(modio_cache[str(s["id"])].get("summary") or "")
     return f"{row.get('name')} {' '.join(out)}"
