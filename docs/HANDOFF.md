@@ -14,6 +14,17 @@ Claim the baton by updating this table and `activeTool` in `team-status.html`. R
 
 ## Entries (newest first)
 
+### 2026-12-05 · Claude · Lead (31 updates installed)
+- **Mod check** (Teno: "can you start the tool and check if there are updates for our mods"): it crashed on two mods removed from Nexus (Oath of the Watchers 18306, Skynet 19315). The Toolsmith fixed it: such mods now show as "No longer hosted"; 54 tests. Committed as `5a250e8`, not pushed.
+- **Installed by the Gatekeeper** (Teno: "Yes, all 31"; scope "no1"; loot patch "Rebuild it"; load order "Stop and ask me"):
+  - all 31 updates, none refused; backup `20261205_153257_update`;
+  - loot patch rebuilt: 30 tables (29 AMP Plus pools + SCL_DarkShamblingMound), the same as 30 Oct; backup `20261205_153428_lootpatch`;
+  - the load-order preview had nothing to change; the test launch kept 404 entries; the SE log has no errors or warnings.
+- Lead checked these: 404 entries, 31 paks in the backup, the new AMP Plus and loot patch file times, a clean SE log, the LIVE-LOG line, and that BG3 is closed.
+- **Waiting on Teno:** play a test save for Many More Monsters 5.0, Owlbear Cub Evolved 3.0 and Us Evolved 2.0.1. If you use BG3 Mod Manager, re-import the order before its next Export. Commit and push are up to Teno.
+- **Still open from the check:** Flame Tongue's possible update (mod.io 2.0.0.1, not confirmed); VoidHerald's missing requirement (the WUJI Way); 14 suggested patches.
+- **Toolsmith backlog (not briefed):** `bg3lib` can't read `VFX_Library_SHV.pak` (the loot builder skips it; not a loot source); make `-UseCache` fully offline; the PS 5.1 stderr notice.
+
 ### 2026-10-31 · Claude · Lead (Toolsmith brief done)
 - **Done:** Toolsmith finished `docs/briefs/2026-10-31-toolsmith-sandbox-tests.md`. That covers:
   - `Test-ModCheck.ps1` and `tests/`: 44 sandbox tests. Lead re-ran them: all OK, and live files unchanged.
